@@ -28,7 +28,8 @@ const routes = [
       { path: 'product-manage', component: () => import('../views/admin/ProductManage.vue') },
       { path: 'order-manage', component: () => import('../views/admin/OrderManage.vue') }
     ]
-  }
+  },
+  { path: '/:pathMatch(.*)*', component: () => import('../views/NotFound.vue') }
 ]
 
 const router = createRouter({

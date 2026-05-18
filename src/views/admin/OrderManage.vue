@@ -18,12 +18,11 @@
       <el-table-column label="操作" width="200">
         <template #default="scope">
           <el-button size="small" @click="editOrder(scope.row)">编辑状态</el-button>
-          <el-button size="small" type="danger" @click="deleteOrder(scope.row.id)">删除</el-button>
+          <el-button size="small" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <!-- 编辑订单状态弹窗 -->
     <el-dialog title="修改订单状态" v-model="editDialogVisible" width="300px">
       <el-form :model="orderForm" label-width="80px">
         <el-form-item label="订单状态">
@@ -43,20 +42,16 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 
-// 订单列表
 const orderList = ref([])
-// 编辑弹窗显隐
 const editDialogVisible = ref(false)
-// 订单表单
 const orderForm = ref({
   id: null,
   status: 'paid'
 })
 
-// 获取订单列表
 const getOrderList = async () => {
   try {
     const res = await request.get('/order/all')
@@ -66,13 +61,11 @@ const getOrderList = async () => {
   }
 }
 
-// 编辑订单
 const editOrder = (row) => {
   orderForm.value = { id: row.id, status: row.status }
   editDialogVisible.value = true
 }
 
-// 保存订单状态
 const saveOrder = async () => {
   try {
     await request.put('/order', orderForm.value)
@@ -84,8 +77,12 @@ const saveOrder = async () => {
   }
 }
 
-// 删除订单
-const deleteOrder = async (id) => {
+const handleDelete = async (id) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该订单吗？', '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     await request.delete(`/order/${id}`)
     ElMessage.success('删除成功')

@@ -1,5 +1,5 @@
 <template>
-  <div class="cart-page" style="padding: 20px;">
+  <div class="cart-page" style="padding: 20px;" v-loading="loading">
     <el-table :data="cartList" border @selection-change="handleSelectionChange" style="margin-bottom: 20px;">
       <el-table-column type="selection" width="55" />
       <el-table-column prop="productName" label="商品名称">
@@ -16,7 +16,7 @@
       </el-table-column>
       <el-table-column label="操作">
         <template #default="scope">
-          <el-button type="danger" size="small" @click="deleteCart(scope.row.id)">删除</el-button>
+          <el-button type="danger" size="small" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -33,23 +33,21 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
-// 购物车列表
+const userStore = useUserStore()
 const cartList = ref([])
-// 选中的商品ID
 const selectedIds = ref([])
-// 当前用户
-const user = JSON.parse(localStorage.getItem('user'))
+const loading = ref(false)
 
-// 获取购物车列表
 const getCartList = async () => {
+  loading.value = true
   try {
-    const res = await request.get(`/cart/${user.id}`)
-    // 补充商品名称和价格（实际项目可通过联表查询优化）
+    const res = await request.get(`/cart/${userStore.userId}`)
     const cartData = await Promise.all(
       res.data.map(async (item) => {
         const productRes = await request.get(`/product/${item.productId}`)
@@ -63,16 +61,21 @@ const getCartList = async () => {
     cartList.value = cartData
   } catch (error) {
     ElMessage.error('获取购物车失败')
+  } finally {
+    loading.value = false
   }
 }
 
-// 选择商品事件
 const handleSelectionChange = (val) => {
   selectedIds.value = val.map(item => item.id)
 }
 
-// 删除购物车项
-const deleteCart = async (id) => {
+const handleDelete = async (id) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该商品吗？', '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     await request.delete(`/cart/${id}`)
     ElMessage.success('删除成功')
@@ -82,7 +85,6 @@ const deleteCart = async (id) => {
   }
 }
 
-// 计算总价
 const totalPrice = computed(() => {
   return cartList.value
     .filter(item => selectedIds.value.includes(item.id))
@@ -90,15 +92,13 @@ const totalPrice = computed(() => {
     .toFixed(2)
 })
 
-// 结账生成订单
 const checkout = async () => {
   try {
     await request.post('/order', {
-      userId: user.id,
+      userId: userStore.userId,
       totalPrice: totalPrice.value,
-      status: 'paid' // 直接设为已付款，简化流程
+      status: 'paid'
     })
-    // 清空选中的购物车项
     await Promise.all(
       selectedIds.value.map(id => request.delete(`/cart/${id}`))
     )

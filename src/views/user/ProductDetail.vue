@@ -1,5 +1,5 @@
 <template>
-  <div class="product-detail" v-if="product">
+  <div class="product-detail" v-if="product" v-loading="loading">
     <el-row :gutter="20" style="padding: 20px;">
       <el-col :span="8">
         <img :src="product.imageUrl || 'https://picsum.photos/400/400'" class="detail-img" />
@@ -34,16 +34,20 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const product = ref(null)
+const loading = ref(false)
 const selectedSize = ref('')
 const selectedColor = ref('')
 const sizeList = ref([])
 const colorList = ref([])
 
 const getProductDetail = async () => {
+  loading.value = true
   try {
     const res = await request.get(`/product/${route.params.id}`)
     product.value = res.data
@@ -54,18 +58,19 @@ const getProductDetail = async () => {
   } catch (error) {
     ElMessage.error('获取商品详情失败')
     router.push('/user/product-list')
+  } finally {
+    loading.value = false
   }
 }
 
 const addToCart = async () => {
-  if (!selectedSize || !selectedColor) {
+  if (!selectedSize.value || !selectedColor.value) {
     ElMessage.warning('请选择尺码和颜色')
     return
   }
-  const user = JSON.parse(localStorage.getItem('user'))
   try {
     await request.post('/cart', {
-      userId: user.id,
+      userId: userStore.userId,
       productId: product.value.id,
       size: selectedSize.value,
       color: selectedColor.value
@@ -73,7 +78,7 @@ const addToCart = async () => {
     ElMessage.success('加入购物车成功')
     router.push('/user/cart')
   } catch (error) {
-    ElMessage.error('加入购物车失败')
+    // 拦截器已处理
   }
 }
 

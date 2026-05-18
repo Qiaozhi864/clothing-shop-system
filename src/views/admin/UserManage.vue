@@ -1,9 +1,7 @@
 <template>
   <div class="user-manage" style="padding: 20px;">
-    <!-- 按钮组：添加用户 + 退出登录 -->
     <div style="margin-bottom: 20px;">
       <el-button type="primary" @click="addDialogVisible = true">添加用户</el-button>
-      <!-- 🔥 新增：退出登录按钮 -->
       <el-button type="danger" @click="logout" style="margin-left: 10px;">退出登录</el-button>
     </div>
 
@@ -19,12 +17,11 @@
       <el-table-column label="操作" width="200">
         <template #default="scope">
           <el-button size="small" @click="editUser(scope.row)">编辑</el-button>
-          <el-button size="small" type="danger" @click="deleteUser(scope.row.id)">删除</el-button>
+          <el-button size="small" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <!-- 添加/编辑用户弹窗 -->
     <el-dialog title="用户管理" v-model="addDialogVisible" width="400px">
       <el-form :model="userForm" label-width="80px">
         <el-form-item label="用户名">
@@ -50,19 +47,16 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-// 🔥 新增：导入路由
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
+import { useUserStore } from '@/stores/user'
 
-// 🔥 新增：路由实例
 const router = useRouter()
+const userStore = useUserStore()
 
-// 用户列表
 const userList = ref([])
-// 添加/编辑弹窗显隐
 const addDialogVisible = ref(false)
-// 用户表单
 const userForm = ref({
   id: null,
   username: '',
@@ -70,7 +64,6 @@ const userForm = ref({
   role: 'user'
 })
 
-// 获取用户列表
 const getUserList = async () => {
   try {
     const res = await request.get('/user/all')
@@ -80,26 +73,21 @@ const getUserList = async () => {
   }
 }
 
-// 编辑用户
 const editUser = (row) => {
   userForm.value = { ...row }
   addDialogVisible.value = true
 }
 
-// 保存用户
 const saveUser = async () => {
   try {
     if (userForm.value.id) {
-      // 编辑
       await request.put('/user', userForm.value)
       ElMessage.success('修改成功')
     } else {
-      // 添加
       await request.post('/user/register', userForm.value)
       ElMessage.success('添加成功')
     }
     addDialogVisible.value = false
-    // 重置表单
     userForm.value = { id: null, username: '', password: '', role: 'user' }
     getUserList()
   } catch (error) {
@@ -107,8 +95,12 @@ const saveUser = async () => {
   }
 }
 
-// 删除用户
-const deleteUser = async (id) => {
+const handleDelete = async (id) => {
+  try {
+    await ElMessageBox.confirm('确定要删除该用户吗？', '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
   try {
     await request.delete(`/user/${id}`)
     ElMessage.success('删除成功')
@@ -118,13 +110,9 @@ const deleteUser = async (id) => {
   }
 }
 
-// 🔥 新增：退出登录方法
 const logout = () => {
-  // 清除本地登录信息
-  localStorage.removeItem('user')
-  // 提示成功
+  userStore.clearUser()
   ElMessage.success('退出登录成功')
-  // 跳转到登录页
   router.push('/login')
 }
 
